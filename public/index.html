@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureNet Pro | Firewall + IDS + IPS</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root[data-theme="dark"] {
+            --bg: #0a0e27; --bg2: #0d1117; --bg3: #1a1f3a;
+            --text: #e0e0e0; --text2: #aaa; --border: rgba(0,212,255,0.2);
+            --accent: #00d4ff; --card: rgba(13,17,23,0.95);
+        }
+        :root[data-theme="light"] {
+            --bg: #f0f4f8; --bg2: #ffffff; --bg3: #e2e8f0;
+            --text: #1a202c; --text2: #555; --border: rgba(0,120,180,0.25);
+            --accent: #0077b6; --card: #ffffff;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; background:var(--bg); color:var(--text); transition:background 0.3s,color 0.3s; }
+
+        /* HEADER */
+        .header { background:var(--bg2); padding:14px 24px; border-bottom:2px solid var(--accent); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+        .header h1 { color:var(--accent); font-size:1.3rem; }
+        .header-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+        .stats { display:flex; gap:10px; flex-wrap:wrap; }
+        .stat-card { background:rgba(0,212,255,0.08); padding:6px 16px; border-radius:10px; text-align:center; border:1px solid var(--border); }
+        .stat-card .num { font-size:1.5rem; font-weight:bold; color:var(--accent); }
+        .stat-card .label { font-size:0.65rem; color:var(--text2); }
+        .logged-in-user { font-size:0.78rem; color:var(--accent); }
+
+        /* THEME TOGGLE */
+        .theme-toggle { background:var(--bg3); border:1px solid var(--border); color:var(--text); padding:6px 13px; border-radius:20px; cursor:pointer; font-size:0.8rem; }
+        .theme-toggle:hover { border-color:var(--accent); }
+
+        /* LOGOUT */
+        #logoutBtn { padding:6px 14px; background:transparent; border:1px solid #ff0055; color:#ff0055; border-radius:6px; cursor:pointer; font-size:0.78rem; font-weight:bold; }
+        #logoutBtn:hover { background:#ff0055; color:white; }
+
+        /* NAV */
+        .nav { display:flex; background:var(--bg2); padding:0 24px; gap:2px; border-bottom:1px solid var(--border); flex-wrap:wrap; overflow-x:auto; }
+        .nav-item { padding:11px 18px; cursor:pointer; transition:0.2s; font-size:0.85rem; white-space:nowrap; }
+        .nav-item:hover { background:rgba(0,212,255,0.08); }
+        .nav-item.active { color:var(--accent); border-bottom:2px solid var(--accent); }
+
+        /* CONTENT */
+        .content { padding:22px; }
+        .tab { display:none; }
+        .tab.active { display:block; animation:fadeIn 0.3s; }
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+        /* CARDS */
+        .card { background:var(--card); border-radius:12px; border:1px solid var(--border); margin-bottom:18px; }
+        .card-header { padding:13px 18px; background:rgba(0,0,0,0.15); border-bottom:1px solid var(--border); font-weight:bold; color:var(--accent); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+        .card-body { padding:18px; }
+
+        /* FORMS */
+        .form-row { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+        .form-group { flex:1; min-width:130px; }
+        label { display:block; margin-bottom:4px; font-size:0.78rem; color:var(--text2); }
+        input, select { width:100%; padding:9px 10px; background:var(--bg3); border:1px solid var(--border); border-radius:6px; color:var(--text); font-size:0.88rem; }
+        input:focus, select:focus { outline:none; border-color:var(--accent); }
+        button { padding:9px 18px; background:var(--accent); color:#0a0e27; border:none; border-radius:6px; cursor:pointer; font-weight:bold; font-size:0.85rem; transition:0.2s; }
+        button:hover { background:#ff0055; color:white; }
+        .btn-danger { background:#ff0055; color:white; }
+        .btn-sm { padding:5px 11px; font-size:0.75rem; }
+        .btn-green { background:#00cc88; color:#000; }
+
+        /* TABLES */
+        .table-wrapper { overflow-x:auto; }
+        table { width:100%; border-collapse:collapse; }
+        th,td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--border); font-size:0.83rem; }
+        th { color:var(--accent); font-size:0.78rem; text-transform:uppercase; }
+
+        /* BADGES */
+        .badge { display:inline-block; padding:3px 9px; border-radius:12px; font-size:0.7rem; font-weight:bold; }
+        .critical { background:#ff0055; color:white; }
+        .high { background:#ff6600; color:white; }
+        .medium { background:#ffaa00; color:black; }
+        .low { background:#00cc88; color:black; }
+        .allow { background:#00cc88; color:black; }
+        .block { background:#ff0055; color:white; }
+
+        /* LIVE FEED */
+        .live-feed { max-height:300px; overflow-y:auto; }
+        .feed-item { padding:7px 11px; margin-bottom:6px; border-left:3px solid #555; border-radius:4px; font-size:0.78rem; }
+        .feed-item.critical,.feed-item.block { border-left-color:#ff0055; background:rgba(255,0,85,0.08); }
+        .feed-item.high { border-left-color:#ff6600; background:rgba(255,102,0,0.08); }
+        .feed-item.allow { border-left-color:#00cc88; background:rgba(0,204,136,0.06); }
+
+        /* GRID */
+        .grid-2 { display:grid; grid-template-columns:repeat(2,1fr); gap:18px; }
+        .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:18px; }
+        .summary-stat { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; text-align:center; }
+        .summary-stat .big { font-size:2.2rem; font-weight:bold; color:var(--accent); }
+        .summary-stat .lbl { font-size:0.8rem; color:var(--text2); margin-top:4px; }
+
+        /* FAB */
+        .fab { position:fixed; bottom:28px; right:28px; width:56px; height:56px; border-radius:50%; background:#ff0055; font-size:22px; box-shadow:0 4px 15px rgba(255,0,85,0.4); z-index:1000; display:flex; align-items:center; justify-content:center; }
+
+        /* MODAL */
+        .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.75); z-index:2000; justify-content:center; align-items:center; }
+        .modal.active { display:flex; }
+        .modal-content { background:var(--bg2); border-radius:12px; width:90%; max-width:480px; border:1px solid var(--accent); }
+        .modal-header { padding:14px 18px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+        .modal-body { padding:18px; }
+        .modal-footer { padding:13px 18px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:10px; }
+        .close { cursor:pointer; font-size:22px; color:#ff0055; }
+
+        /* AUTO-MODE INDICATOR */
+        .auto-badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:0.72rem; font-weight:bold; background:#ff0055; color:white; animation:pulse 1s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+        .auto-badge.off { background:#555; animation:none; }
+
+        /* LOGIN PAGE */
+        #loginPage { position:fixed; top:0; left:0; width:100%; height:100%; background:var(--bg); z-index:9999; display:flex; justify-content:center; align-items:center; }
+        #loginPage.hidden { display:none; }
+        .login-box { background:var(--bg2); border:1px solid rgba(0,212,255,0.4); border-radius:16px; padding:38px; width:100%; max-width:400px; box-shadow:0 0 40px rgba(0,212,255,0.1); }
+        .login-logo { text-align:center; margin-bottom:28px; }
+        .login-logo .icon { font-size:3rem; margin-bottom:8px; }
+        .login-logo h2 { color:var(--accent); font-size:1.4rem; margin-bottom:4px; }
+        .login-logo p { color:#888; font-size:0.78rem; }
+        .login-field { margin-bottom:16px; }
+        .login-field label { color:#aaa; font-size:0.83rem; margin-bottom:5px; display:block; }
+        .login-field input { padding:11px 14px; font-size:0.92rem; }
+        .login-btn { width:100%; padding:12px; background:var(--accent); color:#0a0e27; border:none; border-radius:8px; font-size:0.95rem; font-weight:bold; cursor:pointer; margin-top:4px; }
+        .login-btn:hover { background:#00b8d9; }
+        .login-error { color:#ff0055; font-size:0.8rem; text-align:center; margin-top:10px; display:none; }
+        .login-hint { text-align:center; margin-top:18px; font-size:0.72rem; color:#444; }
+        .login-hint span { color:rgba(0,212,255,0.6); }
+
+        /* GEO TAG */
+        .geo-tag { font-size:0.72rem; color:var(--text2); }
+
+        /* USER MGMT */
+        .role-badge { padding:2px 8px; border-radius:10px; font-size:0.7rem; font-weight:bold; }
+        .role-admin { background:#ff6600; color:white; }
+        .role-analyst { background:#0077b6; color:white; }
+        .role-viewer { background:#555; color:white; }
+
+        @media(max-width:768px) {
+            .grid-2,.grid-3 { grid-template-columns:1fr; }
+            .stats { flex-wrap:wrap; }
+            .nav-item { padding:9px 12px; font-size:0.75rem; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage">
+    <div class="login-box">
+        <div class="login-logo">
+            <div class="icon">🛡️</div>
+            <h2>SecureNet Pro</h2>
+            <p>Network Security — Firewall + IDS + IPS</p>
+        </div>
+        <div class="login-field">
+            <label>Username</label>
+            <input type="text" id="loginUsername" placeholder="Enter username" autocomplete="off">
+        </div>
+        <div class="login-field">
+            <label>Password</label>
+            <input type="password" id="loginPassword" placeholder="Enter password">
+        </div>
+        <button class="login-btn" onclick="doLogin()">🔐 Login</button>
+        <div class="login-error" id="loginError">❌ Invalid username or password!</div>
+        <div class="login-hint">Default: <span>admin</span> / <span>admin123</span></div>
+    </div>
+</div>
+
+<!-- HEADER -->
+<div class="header">
+    <h1>🛡️ SecureNet Pro</h1>
+    <div class="header-right">
+        <div class="stats">
+            <div class="stat-card"><div class="num" id="statPackets">0</div><div class="label">Packets</div></div>
+            <div class="stat-card"><div class="num" id="statAlerts">0</div><div class="label">Alerts</div></div>
+            <div class="stat-card"><div class="num" id="statBlocked">0</div><div class="label">Blocked</div></div>
+        </div>
+        <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">☀️ Light</button>
+        <span class="logged-in-user" id="loggedInUser"></span>
+        <button id="logoutBtn" onclick="doLogout()">🚪 Logout</button>
+    </div>
+</div>
+
+<!-- NAV -->
+<div class="nav">
+    <div class="nav-item active" data-tab="dashboard">📊 Dashboard</div>
+    <div class="nav-item" data-tab="firewall">🔥 Firewall</div>
+    <div class="nav-item" data-tab="ids">🚨 IDS</div>
+    <div class="nav-item" data-tab="ips">🛑 IPS</div>
+    <div class="nav-item" data-tab="alerts">⚠️ Alerts</div>
+    <div class="nav-item" data-tab="logs">📋 Logs</div>
+    <div class="nav-item" data-tab="report">📄 Report</div>
+    <div class="nav-item" data-tab="usermgmt">👥 Users</div>
+</div>
+
+<div class="content">
+
+    <!-- DASHBOARD -->
+    <div id="dashboard" class="tab active">
+        <div class="grid-2" style="margin-bottom:18px;">
+            <div class="card"><div class="card-header">📈 Attack Distribution</div><div class="card-body"><canvas id="attackChart" height="220"></canvas></div></div>
+            <div class="card"><div class="card-header">🎯 Top Attackers</div><div class="card-body" id="topAttackersList"><div style="color:var(--text2);font-size:0.85rem;">No attacks yet</div></div></div>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span>🔴 Live Feed</span>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <span id="autoModeBadge" class="auto-badge off">AUTO OFF</span>
+                    <button onclick="toggleAutoMode()" id="autoModeBtn" class="btn-sm">▶ Start Auto</button>
+                    <button id="clearFeedBtn" class="btn-sm">Clear</button>
+                </div>
+            </div>
+            <div class="card-body"><div class="live-feed" id="liveFeed"><div class="feed-item allow">✅ SecureNet Pro Active — All systems running</div></div></div>
+        </div>
+    </div>
+
+    <!-- FIREWALL -->
+    <div id="firewall" class="tab">
+        <div class="card"><div class="card-header">➕ Add Firewall Rule</div><div class="card-body">
+            <div class="form-row">
+                <div class="form-group"><label>Source IP</label><input type="text" id="fwSrc" placeholder="192.168.1.100"></div>
+                <div class="form-group"><label>Dest IP</label><input type="text" id="fwDst" placeholder="0.0.0.0/0"></div>
+                <div class="form-group"><label>Protocol</label><select id="fwProto"><option>ANY</option><option>TCP</option><option>UDP</option></select></div>
+                <div class="form-group"><label>Port</label><input type="number" id="fwPort" value="0"></div>
+                <div class="form-group"><label>Action</label><select id="fwAction"><option>ALLOW</option><option>BLOCK</option></select></div>
+                <div class="form-group" style="display:flex;align-items:flex-end;"><button id="addRuleBtn">Add Rule</button></div>
+            </div>
+        </div></div>
+        <div class="card"><div class="card-header">📋 Active Rules</div><div class="card-body"><div class="table-wrapper"><table><thead><tr><th>Source</th><th>Dest</th><th>Protocol</th><th>Port</th><th>Action</th><th></th></tr></thead><tbody id="rulesTable"></tbody></table></div></div></div>
+    </div>
+
+    <!-- IDS -->
+    <div id="ids" class="tab">
+        <div class="card"><div class="card-header">🚨 IDS Signatures</div><div class="card-body"><div class="table-wrapper"><table><thead><tr><th>Signature</th><th>Category</th><th>Severity</th><th>Description</th></tr></thead><tbody id="signaturesTable"></tbody></table></div></div></div>
+    </div>
+
+    <!-- IPS -->
+    <div id="ips" class="tab">
+        <div class="card"><div class="card-header">⚙️ IPS Configuration</div><div class="card-body">
+            <div class="form-row">
+                <div class="form-group"><label>Threshold (attacks)</label><input type="number" id="ipsThreshold" value="3"></div>
+                <div class="form-group"><label>Block Duration (min)</label><input type="number" id="ipsDuration" value="30"></div>
+                <div class="form-group" style="display:flex;align-items:flex-end;"><button id="saveIpsBtn">Save Config</button></div>
+            </div>
+        </div></div>
+        <div class="card"><div class="card-header">🛑 Blacklisted IPs</div><div class="card-body"><div class="table-wrapper"><table><thead><tr><th>IP</th><th>Country</th><th>Reason</th><th>Time</th><th></th></tr></thead><tbody id="blacklistTable"></tbody></table></div></div></div>
+    </div>
+
+    <!-- ALERTS -->
+    <div id="alerts" class="tab">
+        <div class="card">
+            <div class="card-header"><span>⚠️ Security Alerts</span><button id="clearAlertsBtn" class="btn-sm btn-danger">Clear All</button></div>
+            <div class="card-body"><div class="table-wrapper"><table><thead><tr><th>Time</th><th>Source IP</th><th>Country</th><th>Attack Type</th><th>Severity</th><th>Details</th></tr></thead><tbody id="alertsTable"></tbody></table></div>
+        </div></div>
+    </div>
+
+    <!-- LOGS -->
+    <div id="logs" class="tab">
+        <div class="card">
+            <div class="card-header">
+                <span>📋 Packet Logs</span>
+                <div style="display:flex;gap:8px;">
+                    <button id="exportLogsBtn" class="btn-sm">📥 Export CSV</button>
+                    <button id="deleteLogsBtn" class="btn-sm btn-danger">🗑️ Delete All</button>
+                </div>
+            </div>
+            <div class="card-body"><div class="table-wrapper"><table><thead><tr><th>Time</th><th>Source</th><th>Dest</th><th>Action</th><th>Alert</th></tr></thead><tbody id="logsTable"></tbody></table></div></div>
+        </div>
+    </div>
+
+    <!-- REPORT -->
+    <div id="report" class="tab">
+        <div class="grid-3" id="reportStats"></div>
+        <div class="grid-2">
+            <div class="card"><div class="card-header">📊 Attack Types Breakdown</div><div class="card-body"><canvas id="reportChart" height="220"></canvas></div></div>
+            <div class="card"><div class="card-header">🌍 Top Attacker Countries</div><div class="card-body" id="countryList"></div></div>
+        </div>
+        <div class="card">
+            <div class="card-header"><span>📄 Security Summary</span><button onclick="exportPDF()" class="btn-sm">⬇️ Export PDF</button></div>
+            <div class="card-body" id="reportSummary" style="line-height:1.9;font-size:0.88rem;"></div>
+        </div>
+    </div>
+
+    <!-- USER MANAGEMENT -->
+    <div id="usermgmt" class="tab">
+        <div class="card"><div class="card-header">➕ Add New User</div><div class="card-body">
+            <div class="form-row">
+                <div class="form-group"><label>Username</label><input type="text" id="newUsername" placeholder="username"></div>
+                <div class="form-group"><label>Password</label><input type="password" id="newPassword" placeholder="password"></div>
+                <div class="form-group"><label>Role</label><select id="newRole"><option value="Administrator">Administrator</option><option value="Security Analyst">Security Analyst</option><option value="Viewer">Viewer</option></select></div>
+                <div class="form-group" style="display:flex;align-items:flex-end;"><button onclick="addUser()">Add User</button></div>
+            </div>
+            <div id="userMsg" style="font-size:0.82rem;margin-top:6px;"></div>
+        </div></div>
+        <div class="card"><div class="card-header">👥 System Users</div><div class="card-body"><div class="table-wrapper"><table><thead><tr><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody id="usersTable"></tbody></table></div></div></div>
+    </div>
+</div>
+
+<!-- FAB -->
+<button class="fab" id="fabBtn">⚡</button>
+
+<!-- ATTACK MODAL -->
+<div id="attackModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header"><span>⚡ Simulate Attack</span><span class="close">&times;</span></div>
+        <div class="modal-body">
+            <div class="form-group" style="margin-bottom:12px;"><label>Source IP (leave blank = random)</label><input type="text" id="attackSrc" placeholder="192.168.1.100"></div>
+            <div class="form-group" style="margin-bottom:12px;"><label>Attack Type</label>
+                <select id="attackType">
+                    <option value="normal">Normal Traffic</option>
+                    <option value="port_scan">Port Scan</option>
+                    <option value="dos">DoS Attack</option>
+                    <option value="sql">SQL Injection</option>
+                    <option value="xss">XSS Attack</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Packet Size</label><input type="number" id="attackSize" value="512"></div>
+        </div>
+        <div class="modal-footer"><button id="cancelModal" style="background:var(--bg3);color:var(--text);">Cancel</button><button id="launchAttack" class="btn-danger">🚀 Launch</button></div>
+    </div>
+</div>
+
+<script>
+// ============ USERS SYSTEM ============
+let USERS = JSON.parse(localStorage.getItem('sn_users') || 'null') || [
+    { username:'admin', password:'admin123', role:'Administrator', active:true },
+    { username:'analyst', password:'analyst123', role:'Security Analyst', active:true },
+    { username:'viewer', password:'view123', role:'Viewer', active:true }
+];
+function saveUsers() { localStorage.setItem('sn_users', JSON.stringify(USERS)); }
+
+// ============ LOGIN ============
+function doLogin() {
+    let u = document.getElementById('loginUsername').value.trim();
+    let p = document.getElementById('loginPassword').value;
+    let user = USERS.find(x => x.username === u && x.password === p && x.active);
+    if (user) {
+        sessionStorage.setItem('loggedIn','true');
+        sessionStorage.setItem('username', user.username);
+        sessionStorage.setItem('role', user.role);
+        document.getElementById('loginPage').classList.add('hidden');
+        document.getElementById('loggedInUser').textContent = `👤 ${user.username} (${user.role})`;
+        addToFeed(`🔐 "${user.username}" logged in`, 'allow');
+    } else {
+        let err = document.getElementById('loginError');
+        err.style.display = 'block';
+        document.getElementById('loginPassword').value = '';
+        setTimeout(() => err.style.display='none', 3000);
+    }
+}
+function doLogout() {
+    if (confirm('Logout karna chahte ho?')) {
+        sessionStorage.clear();
+        document.getElementById('loginPage').classList.remove('hidden');
+        document.getElementById('loginUsername').value = '';
+        document.getElementById('loginPassword').value = '';
+        document.getElementById('loggedInUser').textContent = '';
+        stopAutoMode();
+    }
+}
+document.addEventListener('keydown', e => {
+    if (e.key==='Enter' && !document.getElementById('loginPage').classList.contains('hidden')) doLogin();
+});
+window.addEventListener('load', () => {
+    if (sessionStorage.getItem('loggedIn')==='true') {
+        document.getElementById('loginPage').classList.add('hidden');
+        document.getElementById('loggedInUser').textContent = `👤 ${sessionStorage.getItem('username')} (${sessionStorage.getItem('role')})`;
+    }
+});
+
+// ============ THEME ============
+function toggleTheme() {
+    let html = document.documentElement;
+    let isDark = html.getAttribute('data-theme') === 'dark';
+    html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    document.getElementById('themeBtn').textContent = isDark ? '🌙 Dark' : '☀️ Light';
+    localStorage.setItem('sn_theme', isDark ? 'light' : 'dark');
+}
+(function() {
+    let t = localStorage.getItem('sn_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('themeBtn').textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
+    });
+})();
+
+// ============ GEO DATA (simulated) ============
+const GEO_DB = {
+    '192.168':'Pakistan 🇵🇰', '10.0':'USA 🇺🇸', '172.16':'India 🇮🇳',
+    '185.':'Russia 🇷🇺', '45.':'China 🇨🇳', '91.':'Germany 🇩🇪',
+    '103.':'Bangladesh 🇧🇩', '118.':'Korea 🇰🇷', '200.':'Brazil 🇧🇷',
+    '5.':'Netherlands 🇳🇱', '31.':'Ukraine 🇺🇦', '77.':'Turkey 🇹🇷'
+};
+function getGeo(ip) {
+    for (let prefix in GEO_DB) { if (ip.startsWith(prefix)) return GEO_DB[prefix]; }
+    return 'Unknown 🌐';
+}
+
+// ============ SOUND (Web Audio) ============
+function playAlert(type) {
+    try {
+        let ctx = new (window.AudioContext || window.webkitAudioContext)();
+        let osc = ctx.createOscillator();
+        let gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = type==='critical' ? 880 : 440;
+        osc.type = 'square';
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+        osc.start(); osc.stop(ctx.currentTime + 0.4);
+    } catch(e) {}
+}
+
+// ============ DATA ============
+let firewallRules=[], blacklist=[], alerts=[], packetLogs=[];
+let attackStats=new Map(), portScanData=new Map(), packetRateData=new Map(), ipsAttackTracker=new Map();
+let ipsConfig={threshold:3,duration:30};
+let attackChart=null, reportChart=null;
+let autoModeInterval=null;
+
+function loadData() {
+    try {
+        let s = localStorage.getItem('sn_data');
+        if (s) { let d=JSON.parse(s); firewallRules=d.rules||[]; blacklist=d.blacklist||[]; alerts=d.alerts||[]; packetLogs=d.logs||[]; if(d.ipsConfig) ipsConfig=d.ipsConfig; }
+    } catch(e){}
+    if (!firewallRules.length) firewallRules=[{id:1,src:'0.0.0.0/0',dst:'0.0.0.0/0',proto:'ANY',port:0,action:'ALLOW'},{id:2,src:'0.0.0.0/0',dst:'0.0.0.0/0',proto:'ANY',port:23,action:'BLOCK'}];
+    if (!blacklist.length) blacklist=[{ip:'185.130.5.253',geo:'Russia 🇷🇺',reason:'Known malicious',time:new Date().toLocaleString()}];
+    saveData();
+}
+function saveData() {
+    localStorage.setItem('sn_data', JSON.stringify({rules:firewallRules,blacklist,alerts,logs:packetLogs,ipsConfig}));
+}
+
+// ============ IP MATCH ============
+function ipMatch(r,t) {
+    if(r==='0.0.0.0/0') return true;
+    if(r===t) return true;
+    if(r.includes('/')) { let [n,p]=r.split('/'),b=Math.floor(parseInt(p)/8),tp=t.split('.'),np=n.split('.'); for(let i=0;i<b;i++) if(tp[i]!==np[i]) return false; return true; }
+    return false;
+}
+
+// ============ FIREWALL ============
+function firewallCheck(src,dst,proto,port) {
+    if(blacklist.some(b=>b.ip===src)) return {allowed:false,reason:'IP blacklisted'};
+    for(let r of firewallRules) { if(ipMatch(r.src,src)&&ipMatch(r.dst,dst)&&(r.proto==='ANY'||r.proto===proto)&&(r.port===0||r.port===port)) return r.action==='BLOCK'?{allowed:false,reason:'Blocked by rule'}:{allowed:true,reason:'Allowed by rule'}; }
+    return {allowed:true,reason:'Default allow'};
+}
+
+// ============ IDS ============
+function idsDetect(src,size,hint) {
+    let attacks=[],now=Date.now();
+    if(!portScanData.has(src)) portScanData.set(src,{ports:new Set(),time:now});
+    let scan=portScanData.get(src);
+    if(hint==='port_scan') { scan.ports.add(Math.floor(Math.random()*65535)); if(scan.ports.size>8){attacks.push({type:'Port Scan',severity:'High',detail:`${scan.ports.size} ports scanned`});scan.ports.clear();} }
+    if(!packetRateData.has(src)) packetRateData.set(src,[]);
+    let times=packetRateData.get(src); times.push(now); while(times.length&&now-times[0]>5000) times.shift();
+    if(hint==='dos'||times.length>15) attacks.push({type:'DoS Attack',severity:'Critical',detail:`${times.length} pkts/5s`});
+    if(hint==='sql') attacks.push({type:'SQL Injection',severity:'Critical',detail:'SQL pattern in payload'});
+    if(hint==='xss') attacks.push({type:'XSS Attack',severity:'High',detail:'JS injection detected'});
+    if(size>2000||size<40) attacks.push({type:'Malformed Packet',severity:'Medium',detail:`Size: ${size}B`});
+    if(!attackStats.has(src)) attackStats.set(src,{count:0,reset:now});
+    let freq=attackStats.get(src); if(now-freq.reset>60000){freq.count=0;freq.reset=now;} freq.count++;
+    if(freq.count>5) attacks.push({type:'Traffic Anomaly',severity:'Medium',detail:`${freq.count}/min`});
+    return attacks;
+}
+
+// ============ IPS ============
+function ipsEvaluate(attacks,src) {
+    if(!attacks.length) return false;
+    if(!ipsAttackTracker.has(src)) ipsAttackTracker.set(src,{count:0,list:[],time:Date.now()});
+    let t=ipsAttackTracker.get(src); t.count+=attacks.length; t.list.push(...attacks); t.time=Date.now();
+    let severe=t.list.filter(a=>a.severity==='Critical'||a.severity==='High').length;
+    if(severe>=ipsConfig.threshold&&!blacklist.some(b=>b.ip===src)) {
+        blacklist.unshift({ip:src,geo:getGeo(src),reason:`Auto-blocked: ${severe} attacks`,time:new Date().toLocaleString()});
+        addToFeed(`🛑 IPS auto-blocked ${src} (${getGeo(src)})`, 'block');
+        playAlert('critical');
+        saveData(); updateUI(); return true;
+    }
+    return false;
+}
+
+// ============ PROCESS PACKET ============
+function processPacket(src,dst,proto,port,size,hint) {
+    let time=new Date().toLocaleTimeString();
+    let geo=getGeo(src);
+    let fw=firewallCheck(src,dst,proto,port);
+    if(!fw.allowed) { packetLogs.unshift({time,src,dst,action:'BLOCKED',alert:fw.reason}); addToFeed(`🔥 Firewall blocked ${src} [${geo}]`,'block'); saveData(); updateUI(); return; }
+    let atks=idsDetect(src,size,hint);
+    let blocked=ipsEvaluate(atks,src);
+    for(let a of atks) {
+        alerts.unshift({time,src,geo,type:a.type,severity:a.severity,detail:a.detail});
+        addToFeed(`🚨 ${a.type} from ${src} [${geo}]`, a.severity.toLowerCase());
+        if(a.severity==='Critical') playAlert('critical');
+        else if(a.severity==='High') playAlert('high');
+    }
+    packetLogs.unshift({time,src,dst,action:blocked?'BLOCKED-IPS':'ALLOWED',alert:atks.length?atks[0].type:'None'});
+    if(packetLogs.length>200) packetLogs.pop();
+    if(alerts.length>200) alerts.pop();
+    saveData(); updateUI();
+}
+
+// ============ AUTO MODE ============
+const AUTO_IPS = ['192.168.1.','10.0.0.','185.','45.','91.','103.'];
+const AUTO_TYPES = ['normal','port_scan','dos','sql','xss','normal','normal'];
+function toggleAutoMode() {
+    if(autoModeInterval) stopAutoMode();
+    else startAutoMode();
+}
+function startAutoMode() {
+    autoModeInterval = setInterval(() => {
+        let prefix=AUTO_IPS[Math.floor(Math.random()*AUTO_IPS.length)];
+        let src=prefix+Math.floor(Math.random()*254+1);
+        let type=AUTO_TYPES[Math.floor(Math.random()*AUTO_TYPES.length)];
+        let size=Math.floor(Math.random()*3000)+20;
+        processPacket(src,'10.0.0.1','TCP',Math.floor(Math.random()*65535),size,type);
+    }, 1500);
+    document.getElementById('autoModeBtn').textContent = '⏹ Stop Auto';
+    document.getElementById('autoModeBadge').textContent = 'AUTO ON';
+    document.getElementById('autoModeBadge').classList.remove('off');
+    addToFeed('🤖 Auto-simulation started','allow');
+}
+function stopAutoMode() {
+    clearInterval(autoModeInterval); autoModeInterval=null;
+    document.getElementById('autoModeBtn').textContent = '▶ Start Auto';
+    document.getElementById('autoModeBadge').textContent = 'AUTO OFF';
+    document.getElementById('autoModeBadge').classList.add('off');
+    addToFeed('⏹ Auto-simulation stopped','allow');
+}
+
+// ============ REPORT / PDF ============
+function buildReport() {
+    let totalAtks=alerts.length, blocked=blacklist.length, packets=packetLogs.length;
+    let critical=alerts.filter(a=>a.severity==='Critical').length;
+    let high=alerts.filter(a=>a.severity==='High').length;
+
+    document.getElementById('reportStats').innerHTML = `
+        <div class="summary-stat"><div class="big">${packets}</div><div class="lbl">Total Packets</div></div>
+        <div class="summary-stat"><div class="big" style="color:#ff0055;">${totalAtks}</div><div class="lbl">Total Alerts</div></div>
+        <div class="summary-stat"><div class="big" style="color:#ff6600;">${blocked}</div><div class="lbl">Blocked IPs</div></div>
+        <div class="summary-stat"><div class="big" style="color:#ff0055;">${critical}</div><div class="lbl">Critical Threats</div></div>
+        <div class="summary-stat"><div class="big" style="color:#ff6600;">${high}</div><div class="lbl">High Threats</div></div>
+        <div class="summary-stat"><div class="big" style="color:#00cc88;">${firewallRules.length}</div><div class="lbl">Firewall Rules</div></div>
+    `;
+
+    // Country breakdown
+    let countries={};
+    for(let a of alerts) { countries[a.geo]=(countries[a.geo]||0)+1; }
+    let clist=Object.entries(countries).sort((a,b)=>b[1]-a[1]).slice(0,6);
+    document.getElementById('countryList').innerHTML = clist.length
+        ? clist.map(([c,n])=>`<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;"><span>${c}</span><span class="badge high">${n} attacks</span></div>`).join('')
+        : '<div style="color:var(--text2);font-size:0.85rem;">No data yet</div>';
+
+    // Summary text
+    let now=new Date().toLocaleString();
+    document.getElementById('reportSummary').innerHTML = `
+        <strong>🛡️ SecureNet Pro — Security Report</strong><br>
+        Generated: ${now}<br><br>
+        <strong>Overview:</strong> System monitored ${packets} packets total. ${totalAtks} security alerts were triggered, including ${critical} Critical and ${high} High severity events. IPS automatically blocked ${blocked} malicious IP addresses.<br><br>
+        <strong>Firewall:</strong> ${firewallRules.length} active rules configured. Unauthorized port 23 (Telnet) blocked by default.<br><br>
+        <strong>IDS/IPS:</strong> Detection engine identified Port Scans, DoS Attacks, SQL Injection, XSS Attacks, Malformed Packets, and Traffic Anomalies. IPS threshold set at ${ipsConfig.threshold} attacks.<br><br>
+        <strong>Recommendation:</strong> Review blacklisted IPs regularly. Consider tightening IPS threshold for high-traffic environments.
+    `;
+
+    // Report chart
+    let typeCount={};
+    for(let a of alerts) typeCount[a.type]=(typeCount[a.type]||0)+1;
+    let ctx=document.getElementById('reportChart').getContext('2d');
+    if(reportChart) reportChart.destroy();
+    reportChart=new Chart(ctx,{type:'bar',data:{labels:Object.keys(typeCount),datasets:[{label:'Attacks',data:Object.values(typeCount),backgroundColor:['#ff0055','#ff6600','#ffaa00','#00cc88','#00d4ff']}]},options:{responsive:true,plugins:{legend:{display:false}}}});
+}
+
+function exportPDF() {
+    try {
+        const { jsPDF } = window.jspdf;
+        let doc = new jsPDF();
+        doc.setFontSize(18); doc.setTextColor(0,100,150);
+        doc.text('SecureNet Pro - Security Report', 20, 20);
+        doc.setFontSize(11); doc.setTextColor(50,50,50);
+        doc.text(`Generated: ${new Date().toLocaleString()}`, 20, 30);
+        doc.line(20,33,190,33);
+        let y=42;
+        const add=(txt,size=10,bold=false)=>{ doc.setFontSize(size); doc.setFont('helvetica',bold?'bold':'normal'); doc.text(txt,20,y); y+=7; };
+        add('SUMMARY',12,true);
+        add(`Total Packets: ${packetLogs.length}`);
+        add(`Total Alerts: ${alerts.length}`);
+        add(`Blocked IPs: ${blacklist.length}`);
+        add(`Critical Alerts: ${alerts.filter(a=>a.severity==='Critical').length}`);
+        add(`High Alerts: ${alerts.filter(a=>a.severity==='High').length}`);
+        add(`Firewall Rules: ${firewallRules.length}`);
+        y+=3; add('RECENT ALERTS (last 10)',12,true);
+        for(let a of alerts.slice(0,10)) { add(`[${a.severity}] ${a.type} from ${a.src} (${a.geo}) - ${a.time}`); }
+        y+=3; add('BLACKLISTED IPs',12,true);
+        for(let b of blacklist.slice(0,8)) { add(`${b.ip} (${b.geo||'Unknown'}) - ${b.reason}`); }
+        doc.save('SecureNet_Report.pdf');
+        addToFeed('📄 PDF report exported','allow');
+    } catch(e) { alert('PDF export error: '+e.message); }
+}
+
+// ============ USER MANAGEMENT ============
+function addUser() {
+    let u=document.getElementById('newUsername').value.trim();
+    let p=document.getElementById('newPassword').value;
+    let r=document.getElementById('newRole').value;
+    let msg=document.getElementById('userMsg');
+    if(!u||!p){msg.style.color='#ff0055';msg.textContent='Username aur password required hai!';return;}
+    if(USERS.find(x=>x.username===u)){msg.style.color='#ff0055';msg.textContent='Yeh username already exist karta hai!';return;}
+    USERS.push({username:u,password:p,role:r,active:true});
+    saveUsers(); renderUsers();
+    msg.style.color='#00cc88'; msg.textContent=`✅ User "${u}" add ho gaya!`;
+    document.getElementById('newUsername').value=''; document.getElementById('newPassword').value='';
+    setTimeout(()=>msg.textContent='',3000);
+}
+function toggleUser(i) {
+    if(USERS[i].username==='admin'){alert('Admin ko disable nahi kar sakte!');return;}
+    USERS[i].active=!USERS[i].active; saveUsers(); renderUsers();
+}
+function deleteUser(i) {
+    if(USERS[i].username==='admin'){alert('Admin ko delete nahi kar sakte!');return;}
+    if(confirm(`"${USERS[i].username}" ko delete karna chahte ho?`)){USERS.splice(i,1);saveUsers();renderUsers();}
+}
+function renderUsers() {
+    let html='';
+    USERS.forEach((u,i)=>{
+        let roleClass=u.role==='Administrator'?'role-admin':u.role==='Security Analyst'?'role-analyst':'role-viewer';
+        html+=`<tr>
+            <td>${u.username}</td>
+            <td><span class="role-badge ${roleClass}">${u.role}</span></td>
+            <td><span class="badge ${u.active?'allow':'block'}">${u.active?'Active':'Disabled'}</span></td>
+            <td style="display:flex;gap:6px;">
+                <button onclick="toggleUser(${i})" class="btn-sm ${u.active?'btn-danger':'btn-green'}">${u.active?'Disable':'Enable'}</button>
+                <button onclick="deleteUser(${i})" class="btn-sm btn-danger">Delete</button>
+            </td></tr>`;
+    });
+    document.getElementById('usersTable').innerHTML=html;
+}
+
+// ============ UI ============
+function addToFeed(msg,type) {
+    let feed=document.getElementById('liveFeed');
+    let div=document.createElement('div');
+    div.className=`feed-item ${type}`;
+    div.innerHTML=`[${new Date().toLocaleTimeString()}] ${msg}`;
+    feed.insertBefore(div,feed.firstChild);
+    if(feed.children.length>60) feed.removeChild(feed.lastChild);
+}
+
+function updateUI() {
+    document.getElementById('statPackets').textContent=packetLogs.length;
+    document.getElementById('statAlerts').textContent=alerts.length;
+    document.getElementById('statBlocked').textContent=blacklist.length;
+
+    // Rules
+    document.getElementById('rulesTable').innerHTML=firewallRules.map((r,i)=>`<tr><td>${r.src}</td><td>${r.dst}</td><td>${r.proto}</td><td>${r.port||'Any'}</td><td><span class="badge ${r.action==='ALLOW'?'allow':'block'}">${r.action}</span></td><td><button onclick="deleteRule(${i})" class="btn-sm btn-danger">Del</button></td></tr>`).join('');
+
+    // Signatures
+    const SIGS=[{name:'Port Scan',cat:'Recon',sev:'High'},{name:'DoS Attack',cat:'Availability',sev:'Critical'},{name:'SQL Injection',cat:'Exploit',sev:'Critical'},{name:'XSS Attack',cat:'Exploit',sev:'High'},{name:'Malformed Packet',cat:'Protocol',sev:'Medium'},{name:'Traffic Anomaly',cat:'Behavioral',sev:'Medium'}];
+    document.getElementById('signaturesTable').innerHTML=SIGS.map(s=>`<tr><td>${s.name}</td><td>${s.cat}</td><td><span class="badge ${s.sev.toLowerCase()}">${s.sev}</span></td><td>${s.name} pattern detected in traffic</td></tr>`).join('');
+
+    // Blacklist
+    document.getElementById('blacklistTable').innerHTML=blacklist.map((b,i)=>`<tr><td>${b.ip}</td><td>${b.geo||getGeo(b.ip)}</td><td>${b.reason}</td><td>${b.time}</td><td><button onclick="unblockIp(${i})" class="btn-sm btn-green">Unblock</button></td></tr>`).join('');
+
+    // Alerts
+    document.getElementById('alertsTable').innerHTML=alerts.slice(0,100).map(a=>`<tr><td>${a.time}</td><td>${a.src}</td><td class="geo-tag">${a.geo||getGeo(a.src)}</td><td>${a.type}</td><td><span class="badge ${a.severity.toLowerCase()}">${a.severity}</span></td><td>${a.detail}</td></tr>`).join('');
+
+    // Logs
+    document.getElementById('logsTable').innerHTML=packetLogs.slice(0,100).map(l=>`<tr><td>${l.time}</td><td>${l.src}</td><td>${l.dst}</td><td><span class="badge ${l.action==='ALLOWED'?'allow':'block'}">${l.action}</span></td><td>${l.alert}</td></tr>`).join('');
+
+    // Top attackers
+    let ac={};
+    for(let a of alerts) ac[a.src]=(ac[a.src]||0)+1;
+    let top=Object.entries(ac).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    document.getElementById('topAttackersList').innerHTML=top.length
+        ?top.map(([ip,c])=>`<div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;"><div><strong>${ip}</strong><span class="geo-tag" style="margin-left:8px;">${getGeo(ip)}</span></div><span class="badge high">${c}</span></div>`).join('')
+        :'<div style="color:var(--text2);font-size:0.85rem;">No attacks yet</div>';
+
+    // Chart
+    let tc={};
+    for(let a of alerts) tc[a.type]=(tc[a.type]||0)+1;
+    let ctx=document.getElementById('attackChart').getContext('2d');
+    if(attackChart){attackChart.data.labels=Object.keys(tc);attackChart.data.datasets[0].data=Object.values(tc);attackChart.update();}
+    else attackChart=new Chart(ctx,{type:'doughnut',data:{labels:Object.keys(tc),datasets:[{data:Object.values(tc),backgroundColor:['#ff0055','#ff6600','#ffaa00','#00cc88','#00d4ff','#9b59b6']}]},options:{responsive:true,plugins:{legend:{labels:{color:'#aaa',font:{size:11}}}}}});
+}
+
+function deleteRule(i){firewallRules.splice(i,1);saveData();updateUI();addToFeed('Rule deleted','allow');}
+function unblockIp(i){blacklist.splice(i,1);saveData();updateUI();addToFeed('IP unblocked','allow');}
+function clearAlerts(){alerts=[];saveData();updateUI();addToFeed('Alerts cleared','allow');}
+function clearFeed(){document.getElementById('liveFeed').innerHTML='<div class="feed-item allow">Feed cleared</div>';}
+function exportLogs(){
+    let csv="Time,Source,Dest,Action,Alert\n";
+    for(let l of packetLogs) csv+=`"${l.time}","${l.src}","${l.dst}","${l.action}","${l.alert}"\n`;
+    let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`logs_${Date.now()}.csv`;a.click();
+}
+function saveIpsConfig(){ipsConfig.threshold=parseInt(document.getElementById('ipsThreshold').value);ipsConfig.duration=parseInt(document.getElementById('ipsDuration').value);saveData();addToFeed(`IPS config updated: threshold=${ipsConfig.threshold}`,'allow');}
+
+// ============ INIT ============
+loadData(); updateUI(); renderUsers();
+addToFeed('🟢 SecureNet Pro Active — Firewall + IDS + IPS running','allow');
+
+// ============ EVENT LISTENERS ============
+document.querySelectorAll('.nav-item').forEach(item=>{
+    item.addEventListener('click',()=>{
+        document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+        item.classList.add('active');
+        let tab=document.getElementById(item.dataset.tab);
+        tab.classList.add('active');
+        if(item.dataset.tab==='report') buildReport();
+        if(item.dataset.tab==='usermgmt') renderUsers();
+    });
+});
+
+document.getElementById('addRuleBtn').addEventListener('click',()=>{
+    let src=document.getElementById('fwSrc').value;
+    if(!src){alert('Source IP daalo!');return;}
+    firewallRules.push({id:Date.now(),src,dst:document.getElementById('fwDst').value||'0.0.0.0/0',proto:document.getElementById('fwProto').value,port:parseInt(document.getElementById('fwPort').value)||0,action:document.getElementById('fwAction').value});
+    saveData();updateUI();addToFeed(`Firewall rule added: ${src}`,'allow');
+    document.getElementById('fwSrc').value='';
+});
+
+document.getElementById('clearAlertsBtn').addEventListener('click',clearAlerts);
+document.getElementById('clearFeedBtn').addEventListener('click',clearFeed);
+document.getElementById('exportLogsBtn').addEventListener('click',exportLogs);
+document.getElementById('saveIpsBtn').addEventListener('click',saveIpsConfig);
+document.getElementById('deleteLogsBtn').addEventListener('click',()=>{if(confirm('Sare logs delete karna chahte ho?')){packetLogs=[];saveData();updateUI();}});
+document.getElementById('autoModeBtn').addEventListener('click',toggleAutoMode);
+
+let modal=document.getElementById('attackModal');
+document.getElementById('fabBtn').onclick=()=>modal.classList.add('active');
+document.querySelector('.close').onclick=()=>modal.classList.remove('active');
+document.getElementById('cancelModal').onclick=()=>modal.classList.remove('active');
+document.getElementById('launchAttack').onclick=()=>{
+    let src=document.getElementById('attackSrc').value||('192.168.'+Math.floor(Math.random()*255)+'.'+Math.floor(Math.random()*255));
+    processPacket(src,'10.0.0.1','TCP',80,parseInt(document.getElementById('attackSize').value)||512,document.getElementById('attackType').value);
+    modal.classList.remove('active');
+};
+
+document.getElementById('ipsThreshold').value=ipsConfig.threshold;
+document.getElementById('ipsDuration').value=ipsConfig.duration;
+</script>
+</body>
+</html>
